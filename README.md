@@ -138,3 +138,12 @@ dopamine neurons. Findings so far:
    other, but removing those connections alone barely helps
    (`experiments/eln_self_connection_test.py`: 2,500 to 2,129). The loop runs
    through them and their antennal lobe partners.
+9. **Uniform synaptic depression is not the fix** (`experiments/depression_sweep.py`;
+   `Brain(..., U=..., tau_rec=...)`, off by default; U may be per neuron).
+   Every setting strong enough to end the vinegar storm (U >= 0.2 with
+   tau_rec = 500 ms, or U = 0.4) also kills sugar-to-MN9 (108 Hz down to
+   0-8 Hz), silences Kenyon cells, and makes left and right vinegar
+   responses unrelated (0.94 down to about 0). Exempting sensory neurons
+   (`--spare-sensory`) does not save MN9 (18 / 8 / 6 Hz at U = 0.1 / 0.2 /
+   0.4). The feeding pathway depends on sustained high-rate relay through
+   interneurons, which brain-wide depression removes.

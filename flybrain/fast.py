@@ -22,6 +22,14 @@ every spike and decays with time constant tau_a; it is subtracted from the
 membrane drive:  dv/dt = (v_rest - v + g - a) / tau_m,  da/dt = -a / tau_a.
 Integrated exactly like g. a keeps decaying during the refractory period.
 
+Short-term synaptic depression (off by default, U=0): each neuron has a
+pool of ready transmitter x in [0, 1]. A spike delivers its synapses scaled
+by x, then uses up a fraction U of it (x -= U*x); x recovers toward 1 with
+time constant tau_rec. All synapses of one neuron share its pool. Recovery
+is computed lazily at the next spike. U can be a scalar or one value per
+neuron (e.g. 0 for neurons that should not depress). With U=0 every spike has full strength,
+as in the base model.
+
 A Brain keeps its state between calls, so it can run in short chunks with
 changing sensory input: the shape a live creature needs.
 """
@@ -43,15 +51,17 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
          em, es, k, v_rest, v_reset, v_th, eps,
          counts, watch_slot, rec,
          graded, is_graded, beta, rmax, dt,
-         a, ea, ka, delta_a):
+         a, ea, ka, delta_a,
+         ring_s, xpool, last_spk, U, tau_rec_steps):
     for s in range(n_steps):
         slot = (step0 + s) % delay
         # 1. deliver spikes emitted `delay` steps ago
         for q in range(ring_n[slot]):
             pre = ring[slot, q]
+            sc = w_syn * ring_s[slot, q]
             for kk in range(indptr[pre], indptr[pre + 1]):
                 post = indices[kk]
-                g[post] += w_syn * data[kk]
+                g[post] += sc * data[kk]
                 if in_active[post] == 0:
                     in_active[post] = 1
                     active[n_active] = post
@@ -101,7 +111,15 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
                 a[i] += delta_a
                 ref[i] = ref_steps[i]
                 counts[i] += 1
+                scale = 1.0
+                if U[i] > 0.0:
+                    now = step0 + s
+                    xi = 1.0 - (1.0 - xpool[i]) * np.exp(-(now - last_spk[i]) / tau_rec_steps)
+                    scale = xi
+                    xpool[i] = xi - U[i] * xi
+                    last_spk[i] = now
                 ring[slot, ring_n[slot]] = i
+                ring_s[slot, ring_n[slot]] = scale
                 ring_n[slot] += 1
                 if watch_slot[i] >= 0:
                     rec[s, watch_slot[i]] += 1
@@ -128,7 +146,8 @@ class Brain:
     """
 
     def __init__(self, conn, stim=(), watch=(), params=Params(), seed=0, eps=1e-3,
-                 graded=(), beta=0.0, rmax=np.inf, delta_a=0.0, tau_a=150.0):
+                 graded=(), beta=0.0, rmax=np.inf, delta_a=0.0, tau_a=150.0,
+                 U=0.0, tau_rec=200.0):
         p = self.p = params
         N = conn.n
         W = conn.W.tocsr()
@@ -148,6 +167,11 @@ class Brain:
         self.delay = round(p.t_delay / p.dt)
         self.ring = np.zeros((self.delay, N), np.int64)
         self.ring_n = np.zeros(self.delay, np.int64)
+        self.ring_s = np.ones((self.delay, N))
+        self.xpool = np.ones(N)
+        self.last_spk = np.zeros(N, np.int64)
+        self.U = np.broadcast_to(np.asarray(U, float), (N,)).copy()  # scalar or per neuron
+        self.tau_rec_steps = tau_rec / p.dt
         self.counts = np.zeros(N, np.int64)
         self.watch = np.asarray(watch, np.int64)
         self.watch_slot = np.full(N, -1, np.int64)
@@ -185,7 +209,8 @@ class Brain:
             self.em, self.es, self.k, p.v_rest, p.v_reset, p.v_th, self.eps,
             self.counts, self.watch_slot, rec,
             self.graded, self.is_graded, self.beta, self.rmax, p.dt,
-            self.a, self.ea, self.ka, self.delta_a)
+            self.a, self.ea, self.ka, self.delta_a,
+            self.ring_s, self.xpool, self.last_spk, self.U, self.tau_rec_steps)
         self.step += n
         return rec
 
