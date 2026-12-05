@@ -27,7 +27,7 @@ def main():
     ap.add_argument("--al-depression", default="")
     a = ap.parse_args()
     c, lab, kw = build(verbose=False)
-    S = stimuli(lab)
+    S = stimuli(lab, include_smell=True)
     kc = lab.select(cell_class="Kenyon_Cell")
     if a.al_depression:
         U, tau = (float(x) for x in a.al_depression.split(","))

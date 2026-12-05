@@ -7,18 +7,27 @@ Fixes over the base Shiu et al. model, each motivated in the README's
      modulatory neurons (serotonin, dopamine, octopamine, tyramine) have no
      fast effect
   3. APL (mushroom body brake) is graded, non-spiking, beta = 10 Hz/mV
+  4. sensory classes whose two sides differ >1.5x in output synapses
+     (under-reconstructed) get the weaker side replaced by mirror copies of
+     the stronger side (flybrain/symmetry.py)
+  5. every connection between two neurons with a twin across the midline is
+     averaged with its mirror image: a 'typical' fly with matching sides
+     (average_sides=False to keep the raw wiring)
 """
 from .connectome import Connectome
 from .labels import Labels
+from .symmetry import mirror_sensory as _mirror_sensory, average_sides as _average_sides
 from .transmitters import assign_roles, apply_roles
 
 APL_BETA = 10.0
 
 
-def build(use_known=True, verbose=True):
+def build(use_known=True, mirror_sensory=True, average_sides=True, verbose=True):
     """Returns (connectome, labels, brain_kwargs). Pass brain_kwargs to Brain."""
     c = Connectome(783)
     lab = Labels(c)
+    if mirror_sensory:
+        _mirror_sensory(c, lab, verbose=verbose)
     n_s = c.drop_inputs_to(lab.select(super_class=["sensory", "sensory_ascending"]))
     role, source = assign_roles(lab, use_known=use_known)
     ch = apply_roles(c, role)
@@ -28,5 +37,7 @@ def build(use_known=True, verbose=True):
               f"{(role == 'exc').sum()} exc, {(role == 'inh').sum()} inh, {(role == 'mod').sum()} mod "
               f"({(source == 'known').sum()} known); {ch['flipped']} connections changed sign, "
               f"{ch['dropped']} modulatory connections dropped")
+    if average_sides:
+        _average_sides(c, lab, verbose=verbose)
     kw = dict(graded=lab.select(cell_type="APL"), beta=APL_BETA)
     return c, lab, kw

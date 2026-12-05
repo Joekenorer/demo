@@ -11,7 +11,7 @@ time, left or right side, for 500 ms, and reports:
 Smell (antennal lobe) is excluded by default: the model's olfactory system is
 either silent or runaway (see README). --include-smell adds two odor channels.
 
-    python -m experiments.descending_survey [--rate 50] [--trials 2] [--include-smell]
+    python -m experiments.descending_survey [--rate 50] [--trials 2] [--include-smell] [--raw-sides]
 """
 import argparse
 
@@ -68,9 +68,10 @@ def main():
     ap.add_argument("--rate", type=float, default=50.0)
     ap.add_argument("--trials", type=int, default=2)
     ap.add_argument("--include-smell", action="store_true")
+    ap.add_argument("--raw-sides", action="store_true", help="skip averaging twinned connections")
     a = ap.parse_args()
 
-    c, lab, kw = build()
+    c, lab, kw = build(average_sides=not a.raw_sides)
     move = lab.movement_neurons()
     panel = set(np.concatenate(list(move.values())))
     dn_all = lab.select(super_class="descending")

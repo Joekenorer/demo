@@ -14,7 +14,7 @@ m = np.zeros(c.n, bool); m[eln] = True
 coo = c.W.tocoo(); keep = ~(m[coo.row] & m[coo.col])
 print(f"removed {int((~keep).sum())} lLN1_bc -> lLN1_bc connections; all their other outputs kept")
 c.W = sp.csr_matrix((coo.data[keep], (coo.row[keep], coo.col[keep])), shape=c.W.shape)
-S = stimuli(lab); kc = lab.select(cell_class="Kenyon_Cell"); rates = {}
+S = stimuli(lab, include_smell=True); kc = lab.select(cell_class="Kenyon_Cell"); rates = {}
 for name in NAMES:
     b = Brain(c, stim=S[name], seed=7, **kw); b.set_rates(150); b.run(500)
     r = b.counts / 0.5; rates[name] = r.copy()

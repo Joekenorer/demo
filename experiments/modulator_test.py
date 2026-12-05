@@ -21,7 +21,7 @@ from experiments.sugar_feeding import MN9
 def main():
     c = Connectome(783)
     lab = Labels(c)
-    S = stimuli(lab)
+    S = stimuli(lab, include_smell=True)
     kc = lab.select(cell_class="Kenyon_Cell")
     apl = lab.select(cell_type="APL")
     n_s = c.drop_inputs_to(lab.select(super_class=["sensory", "sensory_ascending"]))
@@ -31,7 +31,7 @@ def main():
           f"{n_m} fast connections from {len(mods)} modulatory neurons")
     rates = {}
     for name in ("sugar_L", "sugar_R", "vinegar(DM1)_L", "vinegar(DM1)_R",
-                 "geosmin(DA2)_L", "geosmin(DA2)_R", "bitter_L", "water_L", "groomingJO_L"):
+                 "geosmin(DA2)_L", "geosmin(DA2)_R", "bitter_L", "water_L", "grooming_L"):
         b = Brain(c, stim=S[name], seed=7, graded=apl, beta=10.0)
         b.set_rates(150)
         b.run(500)

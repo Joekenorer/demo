@@ -14,7 +14,7 @@ from flybrain.fast import Brain
 from flybrain.labels import Labels
 from experiments.descending_survey import stimuli
 
-c = Connectome(783); lab = Labels(c); S = stimuli(lab)
+c = Connectome(783); lab = Labels(c); S = stimuli(lab, include_smell=True)
 c.drop_inputs_to(lab.select(super_class=["sensory", "sensory_ascending"]))
 apl = lab.select(cell_type="APL"); W0 = c.W
 stim = S["vinegar(DM1)_L"]

@@ -188,8 +188,8 @@ dopamine neurons. Findings so far:
 senses): **no sense drives MDN, DNp09, DNa01 or DNa02 above 2 Hz.** Senses do
 reach other descending neurons (head bristles reach 100; wind/gravity reaches
 DNb06). Two oddities:
-- Right-side taste barely spreads, while left-side taste works. That is
-  probably uneven reconstruction or labelling, not biology.
+- Right-side taste barely spreads, while left-side taste works. That turned
+  out to be uneven reconstruction (see Symmetry below), now repaired.
 - Ocellar light does nothing visible. Photoreceptors are histaminergic
   (inhibitory), and this brain has no resting activity for inhibition to
   reduce.
@@ -197,11 +197,85 @@ DNb06). Two oddities:
 `experiments/walking_inputs.py`: the walking neurons **can** be driven. Their
 strongest inputs:
 - DNp09 (forward): visual projection neurons LC31a (74 Hz) and LC9
-- DNa02 (steering): PFL3, the central complex steering output, one-sided
-  (14 Hz left, 0 right), plus DNa03 and ascending AN_IPS_GNG_7
+- DNa02 (steering): PFL3, the central complex steering output, plus DNa03
+  and ascending AN_IPS_GNG_7. (PFL3 first looked one-sided, 14 Hz left and
+  0 right with every PFL3 cell driven. On the symmetric brain it is 8/10: the
+  one-sidedness was wiring asymmetry, not a turn signal.)
 - MDN (backward): lateral accessory lobe neurons LAL160/161 and LAL162
 
 So walking is fed by vision and the central complex (internal heading and
 goals), not by taste, touch or temperature. A body for this brain needs
 visual input at the level of visual projection neurons, and/or
 central-complex drive.
+
+## Symmetry
+
+Goal: a fly whose two sides behave alike, as a real fly's do, before any body
+is attached. Code: `flybrain/symmetry.py`; test:
+`experiments/taste_symmetry.py`.
+
+**Finding.** The brain as a whole is symmetric (matched cell types differ by
+~5-10% in synapse count on average). Many *sensory* classes are not. Labellar
+taste is the clearest case: the right taste neurons exist in normal numbers
+(141 vs 145) but carry about half the output synapses (sugar median 80 vs
+219). Mechanosensory neurons in the same nerve are symmetric, so it is not a
+damaged region; the right taste axons are less completely reconstructed.
+Other classes are lopsided either way: head bristles (right 0.49x), leg
+sense SA_DMT_DMetaN (left 0.13x), hearing (left 0.65x), and more.
+
+Side note: Shiu et al.'s "right" sugar neurons are the ones FlyWire's
+annotations call left (opposite side conventions). The published model used
+the well-reconstructed side.
+
+**Repair 1, mirror the weaker side** (`mirror_sensory`). For every sensory
+class whose sides differ more than 1.5x in output synapses (11 classes, 744
+neurons), the weaker side's neurons are replaced by mirror copies of the
+stronger side's. Each copy's targets are swapped for their counterparts
+across the midline. 99-100% of synapses map (94.5% for one leg class). The
+dorsal rim of the eye is left alone: its targets are optic-lobe columns, a
+map type labels can't pair.
+
+**Repair 2, pair every cell and average the sides** (`mirror_map`,
+`average_sides`). Cell types with one cell per side pair directly (8,936
+neurons). Types with 2-10 cells per side are matched one-to-one by wiring
+(each cell's connections to already-paired neurons, Hungarian assignment,
+two rounds): 26,880 paired neurons in all. Check: matching on outputs alone
+and on inputs alone agree on 78% of cells in 2-cell types (chance 50%), 70%
+in 3-5 (29%), 54% in 6-10 (14%), 24% in 11-30 (6%), so larger types are
+left unpaired. Every connection between two paired neurons is then averaged
+with its mirror image (34% of all synapses): a "typical fly" built from both
+sides of this one.
+
+Two mistakes along the way, both about how much input a cell gets:
+- Mirrored input aimed at a 4-cell type (CB2065) landed on the 2 cells
+  labelled on the other side at double strength. That tipped the feeding
+  program on one side only (taste pegs drove the feeding motor neuron at 69
+  Hz from one side, 16 from the other). Fix: each cell receives what its
+  counterpart receives, and input aimed at a cell with no counterpart is
+  dropped.
+- The first mirror forgot that taste axons also cross the midline (25% of
+  synapses were dropped).
+
+**Result** (`taste_symmetry.py`, 50 Hz; "mirror r" = correlation of left- and
+right-stimulus responses neuron-for-neuron across the midline, "ratio" =
+right/left total response):
+
+| taste class | raw r | raw ratio | repaired r | repaired ratio |
+|---|---|---|---|---|
+| sugar | 0.61 | 0.04 | 1.00 | 1.00 |
+| bitter | - | 0.00 | 1.00 | 1.00 |
+| water | - | 0.00 | 1.00 | 1.02 |
+| high salt | 0.24 | 0.02 | 1.00 | 0.99 |
+| glutamate | 0.84 | 0.83 | 1.00 | 1.00 |
+| taste peg | 0.82 | 0.54 | 1.00 | 1.00 |
+
+The feeding motor neuron (MN9) is now crossed symmetrically: left sugar
+drives it 30/45 Hz (left/right), right sugar 45/30. Across all senses
+(`descending_survey.py`), left and right now match: head bristles 506/508
+neurons active (was 528/361), leg sense 253/253 (was 136/251), salt 84/84
+(was 110/71). Smaller differences remain where the classes differ by less
+than 1.5x (grooming 110/95, mechanical taste pegs 102/134). No new storms;
+sugar to MN9 still works.
+
+Both repairs are on by default in `flybrain.setup.build`
+(`mirror_sensory=False`, `average_sides=False` turn them off).

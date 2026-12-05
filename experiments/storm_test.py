@@ -16,12 +16,12 @@ from experiments.descending_survey import stimuli
 from experiments.sugar_feeding import MN9
 
 NAMES = ("sugar_L", "sugar_R", "vinegar(DM1)_L", "vinegar(DM1)_R",
-         "geosmin(DA2)_L", "geosmin(DA2)_R", "bitter_L", "water_L", "groomingJO_L")
+         "geosmin(DA2)_L", "geosmin(DA2)_R", "bitter_L", "water_L", "grooming_L")
 
 
 def evaluate(c, lab, kw, names=NAMES):
     """Prints one line per stimulus; returns {name: after_count} and correlations."""
-    S = stimuli(lab)
+    S = stimuli(lab, include_smell=True)
     kc = lab.select(cell_class="Kenyon_Cell")
     rates = {}
     afters = {}

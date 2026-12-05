@@ -48,7 +48,7 @@ def main():
     a = ap.parse_args()
     c = Connectome(783)
     lab = Labels(c)
-    S = stimuli(lab)
+    S = stimuli(lab, include_smell=True)
     kc = lab.select(cell_class="Kenyon_Cell")
     mn9 = c.index_of[MN9]
     base = {}

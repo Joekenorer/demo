@@ -57,7 +57,7 @@ def main():
         sens = lab.select(super_class=["sensory", "sensory_ascending"])
         print(f"sensory neurons: {len(sens)}; removed {c.drop_inputs_to(sens)} "
               "connections onto them")
-    S = stimuli(lab)
+    S = stimuli(lab, include_smell=True)
     apl = lab.select(cell_type="APL")
     kc = lab.select(cell_class="Kenyon_Cell")
     mn9 = c.index_of[MN9]

@@ -21,7 +21,7 @@ def main():
     ap.add_argument("--top", type=int, default=25)
     a = ap.parse_args()
     c, lab, kw = build()
-    stim = stimuli(lab)["vinegar(DM1)_L"]
+    stim = stimuli(lab, include_smell=True)["vinegar(DM1)_L"]
     W0 = c.W
 
     def run(silence):
