@@ -34,5 +34,18 @@ First result (1 s, 10 trials, CPU): stimulating the 21 right-side sugar taste
 neurons at 150 Hz activates 427 neurons and drives the feeding motor neuron
 MN9 at 108 Hz (published reference: 448 neurons, 93 Hz; 412 of 463 active
 neurons shared; rate correlation 0.93). With no stimulus the brain is silent.
-Speed: about 3-4 minutes of computing per simulated second per 10 trials on
-4 CPU cores, far from real time.
+Speed: the readable NumPy version (`flybrain/lif.py`) takes about 23 s per
+simulated second per trial.
+
+`flybrain/fast.py` is an event-driven, Numba-compiled `Brain` with the same
+equations. It only updates neurons that are not at rest, and it keeps its
+state between calls so it can run in short chunks with changing input:
+
+    python -m experiments.benchmark_fast --trials 30
+
+On this 4-core cloud machine, one simulated second takes about 0.8-1.3 s on a
+single core (roughly real time; timings here are noisy). The sugar test gives
+the same result as the NumPy version (MN9 108 Hz, 428 active neurons). About
+14,000 neurons sit in the active list during the test (they receive input but
+mostly do not fire), and updating them is the main cost, far more than spike
+delivery (about 2.6M synaptic events per simulated second).
