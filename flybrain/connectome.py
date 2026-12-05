@@ -2,9 +2,11 @@
 github.com/philshiu/Drosophila_brain_model, MIT licence) into a sparse matrix.
 
 The data files are NOT in this repository. Point FLYBRAIN_DATA (or the
-`data_dir` argument) at a folder holding:
-    2023_03_23_completeness_630_final.csv
-    2023_03_23_connectivity_630_final.parquet
+`data_dir` argument) at a clone of that repository. It holds two versions:
+    630: 2023_03_23_completeness_630_final.csv / ..._connectivity_630_final.parquet
+         (the version Shiu et al. published with)
+    783: Completeness_783.csv / Connectivity_783.parquet
+         (the public release that FlyWire's cell-type labels use)
 
 Signs: each row's "Excitatory x Connectivity" is the synapse count, made
 negative for inhibitory (GABA/glutamate) presynaptic neurons.
@@ -16,15 +18,20 @@ import numpy as np
 import pandas as pd
 import scipy.sparse as sp
 
-COMP = "2023_03_23_completeness_630_final.csv"
-CONN = "2023_03_23_connectivity_630_final.parquet"
+FILES = {
+    630: ("2023_03_23_completeness_630_final.csv",
+          "2023_03_23_connectivity_630_final.parquet"),
+    783: ("Completeness_783.csv", "Connectivity_783.parquet"),
+}
 
 
 class Connectome:
-    def __init__(self, data_dir=None):
-        d = Path(data_dir or os.environ.get("FLYBRAIN_DATA", "data"))
-        comp = pd.read_csv(d / COMP, index_col=0)
-        conn = pd.read_parquet(d / CONN, columns=[
+    def __init__(self, version=783, data_dir=None):
+        d = Path(data_dir or os.environ.get("FLYBRAIN_DATA", "data/Drosophila_brain_model"))
+        comp_file, conn_file = FILES[version]
+        self.version = version
+        comp = pd.read_csv(d / comp_file, index_col=0)
+        conn = pd.read_parquet(d / conn_file, columns=[
             "Presynaptic_Index", "Postsynaptic_Index", "Excitatory x Connectivity"])
         self.flyids = comp.index.to_numpy()
         self.n = len(self.flyids)

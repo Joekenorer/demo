@@ -49,3 +49,36 @@ the same result as the NumPy version (MN9 108 Hz, 428 active neurons). About
 14,000 neurons sit in the active list during the test (they receive input but
 mostly do not fire), and updating them is the main cost, far more than spike
 delivery (about 2.6M synaptic events per simulated second).
+
+## Senses to walking neurons (FlyWire v783 + cell-type labels)
+
+`flybrain/labels.py` loads FlyWire's cell-type labels (Schlegel et al. 2024;
+clone https://github.com/flyconnectome/flywire_annotations into
+`data/flywire_annotations`). The brain now defaults to v783, the version the
+labels use. MN9 and 20 of the 21 published sugar neurons keep their IDs in
+v783.
+
+    python -m experiments.descending_survey --trials 3
+
+This stimulates labelled taste, smell and touch neurons, left or right, and
+records walking-related descending neurons: MDN (backward), DNp09 (forward),
+DNa01/DNa02 (steering).
+
+**Known problem: runaway activity.** Right-side sugar and both test odors
+(vinegar ORN_DM1, geosmin ORN_DA2) push the model into a self-sustaining storm
+of about 9,700 neurons at about 870,000 spikes/s, and it continues after the
+stimulus stops. Those rows in the survey are the storm, not stimulus-specific
+responses. Left-side sugar, bitter, water and grooming touch behave normally.
+
+The storm is centred on the mushroom body: about 3,800 Kenyon cells plus
+dopamine neurons. Findings so far:
+- FlyWire predicts dopamine for 5,172 of 5,177 Kenyon cells. Their known
+  transmitter is acetylcholine. Both count as excitatory in this model, so the
+  mislabel is not the cause, but labels need checking before we trust them.
+- Kenyon cells make 293,762 connections onto each other. Removing them stops
+  the storm for only one of five triggering stimuli, so they are not the
+  whole cause.
+- The mushroom body's brake is APL: 2 GABAergic neurons that inhibit all
+  Kenyon cells. In a real fly it works as a graded, non-spiking signal. Here
+  it is a spiking neuron with a ~450 Hz ceiling, so it probably saturates.
+  This is the leading suspect, not yet tested.

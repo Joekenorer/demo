@@ -34,11 +34,13 @@ def main():
     ap.add_argument("--rate", type=float, default=150.0)
     ap.add_argument("--trials", type=int, default=10)
     ap.add_argument("--ms", type=float, default=1000.0)
-    ap.add_argument("--reference", default="data/results/example/sugarR.parquet")
+    ap.add_argument("--reference", default="data/Drosophila_brain_model/results/example/sugarR.parquet")
+    ap.add_argument("--version", type=int, default=630,
+                    help="FlyWire version; the reference run used 630")
     a = ap.parse_args()
 
     t0 = time.time()
-    c = Connectome()
+    c = Connectome(version=a.version)
     print(f"loaded {c.n} neurons, {c.W.nnz} connections in {time.time()-t0:.1f}s")
     p = Params(poisson_rate=a.rate, t_run=a.ms)
     stim = c.indices(SUGAR_R)

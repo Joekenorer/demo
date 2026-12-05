@@ -21,10 +21,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--trials", type=int, default=30)
     ap.add_argument("--rate", type=float, default=150.0)
-    ap.add_argument("--reference", default="data/results/example/sugarR.parquet")
+    ap.add_argument("--reference", default="data/Drosophila_brain_model/results/example/sugarR.parquet")
+    ap.add_argument("--version", type=int, default=630,
+                    help="FlyWire version; the reference run used 630")
     a = ap.parse_args()
 
-    c = Connectome()
+    c = Connectome(version=a.version)
     stim = c.indices(SUGAR_R)
     mn9 = c.index_of[MN9]
     p = Params(poisson_rate=a.rate)
