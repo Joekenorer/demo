@@ -1,14 +1,15 @@
 """How much background activity ("hum") can the brain take before a
 self-sustaining loop ignites?
 
-For each hum setting (rate Hz x kick mV, applied to every non-sensory neuron
-outside the smell circuits), runs several seeds for --sec seconds and reports
+For each hum setting (rate Hz x kick mV), applied by default to the optic
+lobes and central complex (--region vision) or to every non-sensory neuron
+outside the smell circuits (--region all), runs several seeds for --sec seconds and reports
 per seed the number of neurons above 100 Hz in the last second (0 = quiet),
 the time the first loop ignited (first 100 ms block with more than 3 neurons
 above 100 Hz), the mean rate over the first second, and the fraction of
 neurons that fired.
 
-    python -m experiments.hum_sweep [--sec 6] [--seeds 4] [--settings 5x5,2x5,...]
+    python -m experiments.hum_sweep [--sec 6] [--seeds 4] [--settings 5x5,2x5,...] [--region vision|all]
 """
 import argparse
 import multiprocessing as mp
@@ -17,7 +18,7 @@ import time
 import numpy as np
 
 from flybrain.fast import Brain
-from flybrain.setup import build
+from flybrain.setup import build, hum
 
 SMELL = ["ALIN", "ALLN", "ALON", "ALPN", "LHCENT", "LHLN"]
 G = {}
@@ -48,12 +49,17 @@ def main():
     ap.add_argument("--sec", type=float, default=6)
     ap.add_argument("--seeds", type=int, default=4)
     ap.add_argument("--settings", default="5x5,2x5,5x3,10x2.5,20x2,50x1.5")
+    ap.add_argument("--region", choices=["vision", "all"], default="vision")
     a = ap.parse_args()
     c, lab, kw = build(verbose=False)
-    m = np.ones(c.n, bool)
-    m[lab.select(super_class=["sensory", "sensory_ascending"])] = False
-    m[lab.select(cell_class=SMELL)] = False
-    G.update(c=c, lab=lab, kw=kw, bg=np.nonzero(m)[0])
+    if a.region == "all":
+        m = np.ones(c.n, bool)
+        m[lab.select(super_class=["sensory", "sensory_ascending"])] = False
+        m[lab.select(cell_class=SMELL)] = False
+        bg = np.nonzero(m)[0]
+    else:
+        bg = hum(lab)["bg_idx"]
+    G.update(c=c, lab=lab, kw=kw, bg=bg)
     jobs = []
     for s in a.settings.split(","):
         r, k = s.split("x")

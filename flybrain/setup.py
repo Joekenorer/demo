@@ -41,3 +41,22 @@ def build(use_known=True, mirror_sensory=True, average_sides=True, verbose=True)
         _average_sides(c, lab, verbose=verbose)
     kw = dict(graded=lab.select(cell_type="APL"), beta=APL_BETA)
     return c, lab, kw
+
+
+# Background activity ("hum"). A real fly brain is never silent; here neurons
+# in these regions get Poisson kicks (HUM_RATE Hz x HUM_KICK mV), so that
+# inhibitory input (e.g. light, via histamine) has activity to reduce.
+# Restricted to the optic lobes and central complex: everywhere else the
+# hum ignites self-sustaining loops (README, "Resting activity").
+HUM_RATE, HUM_KICK = 5.0, 5.0
+HUM_REGIONS = {
+    "vision": dict(super_class=["optic", "visual_projection", "visual_centrifugal"]),
+    "central_complex": dict(cell_class="CX"),
+}
+
+
+def hum(lab, regions=("vision", "central_complex"), rate=HUM_RATE, kick=HUM_KICK):
+    """Brain keyword arguments for the background hum in the given regions."""
+    import numpy as np
+    idx = np.unique(np.concatenate([lab.select(**HUM_REGIONS[r]) for r in regions]))
+    return dict(bg_idx=idx, bg_rate=rate, bg_kick=kick)
