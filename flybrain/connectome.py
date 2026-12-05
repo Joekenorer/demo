@@ -80,5 +80,15 @@ class Connectome:
                                shape=self.W.shape)
         return removed
 
+    def saturate(self, cap):
+        """Make connection strength level off with synapse count (in place):
+        n_eff = cap * (1 - exp(-n / cap)). Nearly linear for small n (most
+        connections have a handful of synapses), approaching `cap` for very
+        large connections. The base model is strictly linear, so a single
+        spike across a connection of a few hundred synapses drives the target
+        ~20x past threshold. Sign is preserved."""
+        n = np.abs(self.W.data)
+        self.W.data = np.sign(self.W.data) * cap * (1.0 - np.exp(-n / cap))
+
     def indices(self, flyids):
         return np.array([self.index_of[int(f)] for f in flyids], dtype=np.int64)
