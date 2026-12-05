@@ -147,3 +147,61 @@ dopamine neurons. Findings so far:
    (`--spare-sensory`) does not save MN9 (18 / 8 / 6 Hz at U = 0.1 / 0.2 /
    0.4). The feeding pathway depends on sustained high-rate relay through
    interneurons, which brain-wide depression removes.
+10. **Antennal lobe-only depression** (`depression_sweep.py --antennal-lobe-only`)
+    keeps sugar-to-MN9 intact (96-112 Hz) and shrinks the storms, but leaves
+    a small loop of about 120 neurons in the **lateral horn**. A lesion screen
+    shows it is a ring of a few excitatory cell types (LHPV6o1, LHAV3e3a,
+    LHPV1c2, LHPV6c1; 2 neurons each). Silencing any one of them ends it. Its
+    connections are huge (LHPV1c2 to LHPV6o1: 511 synapses), so one spike
+    drives the next neuron about 20x past threshold.
+11. **Saturating connection strength** (`Connectome.saturate`,
+    `experiments/saturation_sweep.py`) breaks sugar-to-MN9 (44 Hz at cap 100,
+    0 at cap 50). The feeding pathway needs linear strength in large
+    connections.
+12. **Drive strength** (`experiments/stimulus_strength.py`): vinegar storms
+    even at 25 Hz. Sugar is clean at every rate, and MN9 scales smoothly
+    (0, 44, 82, 100, 108 Hz at 25-150 Hz).
+13. **All 53 smell receptor types** (`experiments/odor_channel_survey.py`,
+    50 Hz): 17 ignite the storm and 36 barely spread. The antennal lobe is
+    bistable: silent or runaway.
+14. **Antennal lobe calibration** (`experiments/antennal_lobe_calibration.py`):
+    18 settings of receptor output strength, receptor depression and lobe
+    depression. **No setting has both zero storms and odors reaching Kenyon
+    cells.** Kenyon cells only activate when the lobe runs hot.
+
+### Verdict
+
+- **Smell is not solvable with this model and data.** The antennal lobe,
+  lateral horn and mushroom body would need per-pathway parameters fitted
+  to physiological recordings, plus the electrical (gap junction) coupling
+  that the connectome does not contain. That is a separate modelling project.
+  Smell and the senses that enter through the antennal lobe (humidity,
+  temperature) are out of scope for now.
+- **Everything else is clean.** On the standard brain (`flybrain.setup.build`)
+  every non-smell sense (8 taste classes, 7 touch and body classes, ocelli)
+  responds and goes quiet when the stimulus stops. Sugar-to-MN9 matches the
+  published model.
+
+## Walking command neurons
+
+`experiments/descending_survey.py` (standard brain, 50 Hz, all non-smell
+senses): **no sense drives MDN, DNp09, DNa01 or DNa02 above 2 Hz.** Senses do
+reach other descending neurons (head bristles reach 100; wind/gravity reaches
+DNb06). Two oddities:
+- Right-side taste barely spreads, while left-side taste works. That is
+  probably uneven reconstruction or labelling, not biology.
+- Ocellar light does nothing visible. Photoreceptors are histaminergic
+  (inhibitory), and this brain has no resting activity for inhibition to
+  reduce.
+
+`experiments/walking_inputs.py`: the walking neurons **can** be driven. Their
+strongest inputs:
+- DNp09 (forward): visual projection neurons LC31a (74 Hz) and LC9
+- DNa02 (steering): PFL3, the central complex steering output, one-sided
+  (14 Hz left, 0 right), plus DNa03 and ascending AN_IPS_GNG_7
+- MDN (backward): lateral accessory lobe neurons LAL160/161 and LAL162
+
+So walking is fed by vision and the central complex (internal heading and
+goals), not by taste, touch or temperature. A body for this brain needs
+visual input at the level of visual projection neurons, and/or
+central-complex drive.
