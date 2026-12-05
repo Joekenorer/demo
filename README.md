@@ -425,3 +425,43 @@ drives LC types per side: an object to the left raises left LC6/LC17/LC18
 gives the turn command and DNp09 gives forward speed. This is a shortcut: the
 mapping from image to LC activity is ours, not the eye's (see the previous
 section). The brain behind it is unmodified.
+
+## Speed
+
+The brain ran about 11-15x slower than real time whenever a cascade was
+active, even without the hum (4 LC types driven: 78,000 neurons on the active
+list). Cause: a neuron stayed on the active list until its residual voltage
+decayed below 0.001 mV, about 140 ms after the last input, and each active
+neuron costs ~10-14 ns per step.
+
+**Lazy updating** (`Brain(..., lazy=True)`, default; `flybrain/fast.py`).
+The per-step update is linear between events, so a neuron that cannot reach
+threshold by itself does not need stepping. The rule: if
+`max(v - rest, 0) + max(g, 0) * kmax < 0.99 * (v_th - rest)` (kmax = peak of the
+synaptic response kernel) the neuron leaves the active list, and its (v, g)
+are advanced in closed form (two `exp` calls) the next time it receives input.
+Exact, not an approximation. Graded neurons and adaptation use the old rule.
+- **Same output, bit for bit.** Spike counts and per-neuron rates are
+  identical to the old kernel in three cases (LC6+LC9 with central-complex
+  hum, sugar without hum, LC6+LC9 with the vision hum), 26,798 / 10,495 /
+  60,150 spikes. `Brain.voltages()` matches the old voltages to within the old
+  rule's 0.001 mV tolerance.
+- **Speed** (`experiments/speed_check.py`; seconds of wall clock per second of
+  brain time; timings on this shared machine vary by ~50%):
+
+| load | before | after |
+|---|---|---|
+| idle (nothing driven) | ~1 | 0.01 |
+| LC6 left, 50 Hz | ~8 | 0.34 |
+| LC6+LC9 left, central-complex hum | 8.4 | 0.8-1.1 |
+| LC6+LC9 left, vision hum (97,000 neurons kept active before) | 13.6 | 1.3-1.8 |
+| 4 LC types both sides, 50 Hz (82,000 spikes/s) | 11 | 1.8-2.2 |
+| sugar (heavy relay) | 2.5 | 3.3-4.5 |
+
+Cost is now ~55-90 ns per synaptic event (random memory access), so it scales
+with spikes, not with how many neurons were touched: light drive is faster
+than real time, a very heavy drive is ~2x slower. The vision hum is no longer
+a speed problem, but it is also no longer needed, since vision enters at the LC
+neurons. Tried and dropped: a decay lookup table instead of `exp` (no gain,
+within timing noise). Further options if needed: renumber neurons for cache
+locality, float32 state, a coarser time step.
