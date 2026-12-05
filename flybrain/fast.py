@@ -30,6 +30,11 @@ is computed lazily at the next spike. U can be a scalar or one value per
 neuron (e.g. 0 for neurons that should not depress). With U=0 every spike has full strength,
 as in the base model.
 
+Background activity (off by default, bg_rate=0): real neurons are never
+silent; synaptic bombardment from the rest of the brain and intrinsic noise
+keep them near threshold. Each neuron in bg_idx receives excitatory kicks of
+bg_kick mV at bg_rate Hz (Poisson), sampled as one global event stream.
+
 A Brain keeps its state between calls, so it can run in short chunks with
 changing sensory input: the shape a live creature needs.
 """
@@ -52,7 +57,8 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
          counts, watch_slot, rec,
          graded, is_graded, beta, rmax, dt,
          a, ea, ka, delta_a,
-         ring_s, xpool, last_spk, U, tau_rec_steps):
+         ring_s, xpool, last_spk, U, tau_rec_steps,
+         bg_idx, bg_lambda, bg_kick):
     for s in range(n_steps):
         slot = (step0 + s) % delay
         # 1. deliver spikes emitted `delay` steps ago
@@ -97,6 +103,16 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
             if stim_p[q] > 0.0 and np.random.random() < stim_p[q]:
                 i = stim[q]
                 v[i] += kick
+                if in_active[i] == 0:
+                    in_active[i] = 1
+                    active[n_active] = i
+                    n_active += 1
+        # 3b. background (spontaneous) kicks: a Poisson number of events per
+        # step, each landing on a random neuron of the background set
+        if bg_lambda > 0.0:
+            for _e in range(np.random.poisson(bg_lambda)):
+                i = bg_idx[np.random.randint(bg_idx.shape[0])]
+                v[i] += bg_kick
                 if in_active[i] == 0:
                     in_active[i] = 1
                     active[n_active] = i
@@ -147,7 +163,7 @@ class Brain:
 
     def __init__(self, conn, stim=(), watch=(), params=Params(), seed=0, eps=1e-3,
                  graded=(), beta=0.0, rmax=np.inf, delta_a=0.0, tau_a=150.0,
-                 U=0.0, tau_rec=200.0):
+                 U=0.0, tau_rec=200.0, bg_idx=(), bg_rate=0.0, bg_kick=0.0):
         p = self.p = params
         N = conn.n
         W = conn.W.tocsr()
@@ -184,6 +200,9 @@ class Brain:
         self.delta_a = float(delta_a)
         self.ea = np.exp(-p.dt / tau_a)
         self.ka = tau_a / (tau_a - p.tau_m) * (self.ea - np.exp(-p.dt / p.tau_m))
+        self.bg_idx = np.asarray(bg_idx, np.int64) if len(bg_idx) else np.zeros(1, np.int64)
+        self.bg_lambda = len(bg_idx) * bg_rate * p.dt / 1000.0
+        self.bg_kick = float(bg_kick)
         self.step = 0
         self.eps = eps
         dt = p.dt
@@ -210,7 +229,8 @@ class Brain:
             self.counts, self.watch_slot, rec,
             self.graded, self.is_graded, self.beta, self.rmax, p.dt,
             self.a, self.ea, self.ka, self.delta_a,
-            self.ring_s, self.xpool, self.last_spk, self.U, self.tau_rec_steps)
+            self.ring_s, self.xpool, self.last_spk, self.U, self.tau_rec_steps,
+            self.bg_idx, self.bg_lambda, self.bg_kick)
         self.step += n
         return rec
 
