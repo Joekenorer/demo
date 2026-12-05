@@ -279,3 +279,58 @@ sugar to MN9 still works.
 
 Both repairs are on by default in `flybrain.setup.build`
 (`mirror_sensory=False`, `average_sides=False` turn them off).
+
+## Resting activity ("hum")
+
+Goal: a brain that is never completely silent, as a real fly's is, so that
+inhibitory input has activity to reduce. (Photoreceptors release histamine,
+which inhibits; with no resting activity, light did nothing visible.) Code:
+`Brain(bg_idx=, bg_rate=, bg_kick=)` in `flybrain/fast.py`, `flybrain.setup.hum`.
+Each chosen neuron gets Poisson kicks of `bg_kick` mV at `bg_rate` Hz, sampled
+as one global event stream (a per-neuron random draw every step would be far
+too slow).
+
+**Hum everywhere ignites loops.** At every setting that makes neurons fire at
+all (7-32% of neurons, ~0.1-0.5 Hz mean), the same small self-sustaining loop
+lights within 1-1.5 s (`experiments/hum_sweep.py --region all`): 16-29 neurons
+at 100-200 Hz, including both feeding motor neurons. Only settings firing ~1%
+of neurons mostly escape, and not always (1 of 4 seeds ignited at 3 s).
+- With the hum on the smell circuits too, their loop (lLN1_bc, item 8)
+  ignites from noise alone, no odor needed, and latches the feeding motor
+  neuron at 125 Hz. Leaving smell circuits out of the hum is not enough.
+- The second loop is a reciprocal excitatory pair, CB0216 (453 synapses each
+  way, one spike ~125 mV, 18x threshold), plus lateral horn neurons (LHPV1c2,
+  LHPV6o1, LHPV7a2), SLP314, CB0572, CB0807, DNge022, a dopamine neuron and
+  the feeding motor neurons. Its members get ~1,500 synapses of outside input,
+  so it is a hair trigger, not a closed ring.
+- **Clipping huge connections** (`Connectome.clip`, `experiments/clip_sweep.py`)
+  does not help until the cap is 60 synapses, where sugar to MN9 is already
+  dead (0 Hz): cap 300/200/150/100 leave 16/25-33/30-32/7-24 neurons
+  storming. This is general excitability of the lateral horn and feeding
+  region, which the model has no inhibition to hold down, not a few
+  oversized connections.
+
+**Hum where it is needed.** The hum is restricted to the optic lobes and
+central complex (86,092 + 2,875 neurons; 5 Hz x 5 mV, 31% of them fire, 0.4 Hz
+mean). Nothing ignites in 8 runs of 10 s (4 seeds x 2 settings), and the
+walking command neurons stay at 0 Hz at rest.
+
+**Light now inhibits** (`experiments/hum_checks.py`). Driving the compound-eye
+photoreceptors at 50 Hz drops 1,238 of the 1,314 direct targets that were
+active at rest from 1.19 to 0.07 Hz (3 rise), recovering to 0.41 Hz after the
+light goes off. Without the hum there was nothing to reduce. Light alone does
+not drive the walking neurons (MDN, DNp09, DNa01 0 Hz; DNa02 3 Hz). Object
+detectors do, as before: LC31a/LC9 at 50 Hz drives DNp09 37 Hz and DNa01
+48 Hz with the hum (33/43 without). Sugar to MN9 still works (34 Hz with the
+hum, 56 without; same seed, different noise).
+
+**Cost.** The hum keeps ~89,000 neurons permanently in the active list, so
+the brain runs about 13x slower than real time (about 60 s per 4.5 s of brain
+time on this machine), versus roughly real time without it. Fine for
+experiments; too slow for a live creature as is. Options when it matters:
+hum a subset, a coarser time step, or a GPU.
+
+**Not solved.** Spontaneous activity in the central brain and feeding region
+cannot be added without the loops igniting, so those stay silent at rest.
+That is a limit of the model (signs from transmitter labels, point neurons,
+no gap junctions, linear synapse sums), the same limit as smell.
