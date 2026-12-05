@@ -389,3 +389,39 @@ that feed the walking neurons.
 visual projection neurons, as the earlier survey suggested: object-detecting LC
 types, driven directly by the 2D world's own feature detectors (looming,
 object position). The brain behind that is unmodified. See the next section.
+
+## Steering from the object-detecting neurons (LC)
+
+`experiments/lc_steering.py`: standard brain (symmetric sides, vision hum),
+one LC type on one side driven at 50 Hz for 500 ms, mean Hz of the walking
+command neurons. "Turn" = right minus left. **One-sided LC drive steers, and
+left and right are mirror images:**
+
+| driven (left / right) | forward DNp09 | steering DNa01 turn | steering DNa02 turn |
+|---|---|---|---|
+| LC6 | none | +34 / -38 | +26 / -30 |
+| LC17 | none | +30 / -34 | +24 / -38 |
+| LC18 | none | +36 / -32 | +24 / -18 |
+| LC4 | none | +4 / -6 | +2 / -6 |
+| LPLC2 | none | +14 / -16 | +12 / -14 |
+| LC9 | same side, 10 / 62 Hz | +36 / -60 | -12 / +26 |
+| LC31a | same side, 70 / 72 Hz | +26 / -24 | -8 / +6 |
+| LC10a | none | 0 / 0 | -78 / +10 (one DNa02 only) |
+
+- Left-side LC6, LC17 and LC18 fire the right-side steering neurons, and the
+  reverse. In flies DNa01 fires on the side toward which the fly turns, so
+  these types turn the fly away from the side that sees something.
+- LC9 and LC31a drive DNp09 (forward walking) on the same side, at 62-72 Hz,
+  with steering on top. MDN (backward) stays at 0-2 Hz for every LC type.
+- No storm: 0.2-0.7 s after the drive stops, no neuron is above 100 Hz (the
+  ~15,500 still firing are the hum). Tens of neurons exceed 100 Hz *during*
+  the drive (10 for LC6, 45 for LC17), all unlabelled central neurons.
+- The earlier one-sidedness of PFL3 was wiring asymmetry. Steering now has
+  an interface that is symmetric by construction.
+
+**Interface for a body.** A 2D body computes its own feature detectors and
+drives LC types per side: an object to the left raises left LC6/LC17/LC18
+(turn away) and LC9/LC31a (go forward); reading DNa01/DNa02 right-minus-left
+gives the turn command and DNp09 gives forward speed. This is a shortcut: the
+mapping from image to LC activity is ours, not the eye's (see the previous
+section). The brain behind it is unmodified.
