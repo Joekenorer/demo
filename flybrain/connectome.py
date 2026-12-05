@@ -63,5 +63,22 @@ class Connectome:
                                shape=self.W.shape)
         return removed
 
+    def drop_outputs_from(self, idx):
+        """Remove every connection made by the neurons in `idx` (in place).
+
+        Used for neuromodulatory neurons (serotonin, dopamine, octopamine):
+        in the fly these mostly act slowly through metabotropic receptors,
+        changing how other neurons behave rather than firing them directly.
+        The base model counts them as fast excitation. Returns the number of
+        connections removed."""
+        mask = np.zeros(self.n, bool)
+        mask[np.asarray(idx, np.int64)] = True
+        coo = self.W.tocoo()
+        keep = ~mask[coo.row]
+        removed = int((~keep).sum())
+        self.W = sp.csr_matrix((coo.data[keep], (coo.row[keep], coo.col[keep])),
+                               shape=self.W.shape)
+        return removed
+
     def indices(self, flyids):
         return np.array([self.index_of[int(f)] for f in flyids], dtype=np.int64)

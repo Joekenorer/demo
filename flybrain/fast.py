@@ -16,6 +16,12 @@ other but never fires or resets. Each step it acts on its targets as if it
 were spiking at rate = beta * max(0, v - v_rest) Hz (capped at rmax), i.e.
 g[target] += w_syn * signed_count * rate * dt. No synaptic delay is applied.
 
+Adaptation (off by default, delta_a=0): real neurons tire when they fire a
+lot. Each neuron has an adaptation variable a (mV) that jumps by delta_a at
+every spike and decays with time constant tau_a; it is subtracted from the
+membrane drive:  dv/dt = (v_rest - v + g - a) / tau_m,  da/dt = -a / tau_a.
+Integrated exactly like g. a keeps decaying during the refractory period.
+
 A Brain keeps its state between calls, so it can run in short chunks with
 changing sensory input: the shape a live creature needs.
 """
@@ -36,7 +42,8 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
          ring, ring_n, delay, stim, stim_p, kick,
          em, es, k, v_rest, v_reset, v_th, eps,
          counts, watch_slot, rec,
-         graded, is_graded, beta, rmax, dt):
+         graded, is_graded, beta, rmax, dt,
+         a, ea, ka, delta_a):
     for s in range(n_steps):
         slot = (step0 + s) % delay
         # 1. deliver spikes emitted `delay` steps ago
@@ -56,8 +63,9 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
             if ref[i] > 0:
                 ref[i] -= 1
             else:
-                v[i] = v_rest + (v[i] - v_rest) * em + g[i] * k
+                v[i] = v_rest + (v[i] - v_rest) * em + g[i] * k - a[i] * ka
                 g[i] *= es
+            a[i] *= ea
         # 2b. graded neurons release continuously in proportion to depolarisation
         for q in range(graded.shape[0]):
             j = graded[q]
@@ -90,15 +98,18 @@ def _run(n_steps, step0, indptr, indices, data, w_syn,
             if v[i] > v_th and is_graded[i] == 0:
                 v[i] = v_reset
                 g[i] = 0.0
+                a[i] += delta_a
                 ref[i] = ref_steps[i]
                 counts[i] += 1
                 ring[slot, ring_n[slot]] = i
                 ring_n[slot] += 1
                 if watch_slot[i] >= 0:
                     rec[s, watch_slot[i]] += 1
-            if ref[i] == 0 and abs(v[i] - v_rest) < eps and abs(g[i]) < eps:
+            if ref[i] == 0 and abs(v[i] - v_rest) < eps and abs(g[i]) < eps \
+                    and a[i] < eps:
                 v[i] = v_rest
                 g[i] = 0.0
+                a[i] = 0.0
                 in_active[i] = 0
             else:
                 active[m] = i
@@ -117,7 +128,7 @@ class Brain:
     """
 
     def __init__(self, conn, stim=(), watch=(), params=Params(), seed=0, eps=1e-3,
-                 graded=(), beta=0.0, rmax=np.inf):
+                 graded=(), beta=0.0, rmax=np.inf, delta_a=0.0, tau_a=150.0):
         p = self.p = params
         N = conn.n
         W = conn.W.tocsr()
@@ -145,6 +156,10 @@ class Brain:
         self.is_graded = np.zeros(N, np.uint8)
         self.is_graded[self.graded] = 1
         self.beta, self.rmax = float(beta), float(rmax)
+        self.a = np.zeros(N)
+        self.delta_a = float(delta_a)
+        self.ea = np.exp(-p.dt / tau_a)
+        self.ka = tau_a / (tau_a - p.tau_m) * (self.ea - np.exp(-p.dt / p.tau_m))
         self.step = 0
         self.eps = eps
         dt = p.dt
@@ -169,7 +184,8 @@ class Brain:
             self.stim, self.stim_p, p.w_syn * p.poisson_scale,
             self.em, self.es, self.k, p.v_rest, p.v_reset, p.v_th, self.eps,
             self.counts, self.watch_slot, rec,
-            self.graded, self.is_graded, self.beta, self.rmax, p.dt)
+            self.graded, self.is_graded, self.beta, self.rmax, p.dt,
+            self.a, self.ea, self.ka, self.delta_a)
         self.step += n
         return rec
 

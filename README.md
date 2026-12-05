@@ -102,3 +102,21 @@ dopamine neurons. Findings so far:
    to 823 neurons, and silencing antennal lobe local neurons (ALLN) cuts it
    to 617. No other group matters much. The self-sustaining loop sits in the
    antennal lobe.
+5. **Adaptation does not fix it** (`experiments/adaptation_sweep.py`;
+   `Brain(..., delta_a=..., tau_a=...)`, off by default). Even at 4 mV per
+   spike, with or without the fixes above, about 3,000-6,000 neurons keep
+   storming. It also weakens sugar-to-MN9 (110 down to 16-22 Hz).
+6. **Modulators as fast excitation was a large part of it**
+   (`experiments/modulator_test.py`; `Connectome.drop_outputs_from`). The
+   base model counts serotonin, dopamine and octopamine synapses as fast
+   excitation. In flies these mostly act slowly. With their 348,143 fast
+   connections removed (3,144 neurons; Kenyon cells excluded because their
+   dopamine label is wrong), plus fixes 2 and 3:
+   - right-side sugar and geosmin (both sides) no longer storm,
+   - vinegar and geosmin evoke different responses (correlation -0.005 left,
+     -0.07 right; vinegar left vs right 0.94),
+   - sugar-to-MN9 is unchanged (110 Hz),
+   - **vinegar still storms** (about 2,300 neurons after stimulus off).
+   Open question: FlyWire's transmitter predictions are wrong for some cells
+   (e.g. 33 antennal lobe local neurons known to be cholinergic are predicted
+   serotonin or dopamine). Known transmitters should override predictions.
