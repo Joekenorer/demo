@@ -90,5 +90,17 @@ class Connectome:
         n = np.abs(self.W.data)
         self.W.data = np.sign(self.W.data) * cap * (1.0 - np.exp(-n / cap))
 
+    def clip(self, cap):
+        """Limit every connection to `cap` synapses (in place), sign kept.
+        Unlike `saturate`, connections at or below `cap` are untouched; only
+        the extreme tail changes. In the base model one spike across a
+        connection of 450 synapses drives its target 18x past threshold,
+        which turns reciprocal pairs into flip-flops. Returns the number of
+        connections clipped."""
+        n = np.abs(self.W.data)
+        k = int((n > cap).sum())
+        self.W.data = np.sign(self.W.data) * np.minimum(n, cap)
+        return k
+
     def indices(self, flyids):
         return np.array([self.index_of[int(f)] for f in flyids], dtype=np.int64)
