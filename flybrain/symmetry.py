@@ -37,7 +37,13 @@ lopsided in either direction: head bristles (right half), leg sense (left
 2. mirror_map: pairs each neuron with its counterpart across the midline.
 
 3. average_sides: average each connection between two twinned neurons with
-   its mirror image.
+   its mirror image. Then, for the types that have too many cells per side to
+   pair one by one (LC types, hundreds of cells), average at the population
+   level: the total input from the left cells of the type onto each twinned
+   neuron is made equal to the average of that and what the right cells give
+   its mirror twin (ipsilateral and contralateral separately), by scaling the
+   individual synapse counts. Done for outputs of such types onto twinned
+   neurons, and for inputs onto them from twinned neurons.
 """
 import numpy as np
 import pandas as pd
@@ -201,7 +207,7 @@ def mirror_map(labels, n, W=None, max_cells=10, rounds=2):
     return m
 
 
-def average_sides(conn, labels, verbose=True):
+def average_sides(conn, labels, population=True, verbose=True):
     """Replace each connection between two twinned neurons with the mean of it
     and its mirror image (in place). Connections that involve a neuron without
     an exact twin are left alone.
@@ -219,8 +225,59 @@ def average_sides(conn, labels, verbose=True):
     conn.W = (rest + (A + B) * 0.5).tocsr()
     conn.W.sum_duplicates()
     conn.W.eliminate_zeros()
+    if population:
+        W1, n1 = _population_average(conn.W, m, labels, conn.n)
+        W2, n2 = _population_average(W1.T.tocsr(), m, labels, conn.n)
+        conn.W = W2.T.tocsr()
+        conn.W.eliminate_zeros()
+        if verbose:
+            print(f"[symmetry] population averaging: {n1} output and {n2} input synapse groups rescaled")
     if verbose:
         tw = (m >= 0).sum()
         print(f"[symmetry] {tw} twinned neurons; {both.sum()} connections "
               f"({abs(W.data[both]).sum() / abs(W.data).sum():.1%} of synapses) averaged with their mirror")
     return m
+
+
+def _population_average(W, twin, labels, n):
+    """Population-level averaging of connections from untwinned multi-cell
+    types onto twinned neurons (rows of W are presynaptic). Returns a new
+    csr matrix and the number of rescaled connections; connections of twinned
+    or untyped presynaptic neurons are untouched."""
+    t = labels.table
+    side_of = t.side.reindex(range(n)).to_numpy(object)
+    t = t[t.cell_type.notna() & t.side.isin(["left", "right"])]
+    t = t[twin[t.index] < 0]
+    W = W.tocsr()
+    twinned = twin >= 0
+    rows_out, cols_out, data_out = [], [], []
+    changed = np.zeros(n, bool)
+    n_scaled = 0
+    for ty, g in t.groupby("cell_type"):
+        L = np.array(sorted(g[g.side == "left"].index))
+        R = np.array(sorted(g[g.side == "right"].index))
+        if len(L) < 2 or len(R) < 2:
+            continue
+        S = {"L": np.asarray(abs(W[L]).sum(0)).ravel(), "R": np.asarray(abs(W[R]).sum(0)).ravel()}
+        tj = np.nonzero(twinned & (S["L"] + S["R"] > 0))[0]
+        if len(tj) == 0:
+            continue
+        m = twin[tj]
+        for key, idx in (("L", L), ("R", R)):
+            other = "R" if key == "L" else "L"
+            # my total onto tj averaged with the other side's total onto tj's mirror twin
+            avg = 0.5 * (S[key][tj] + S[other][m])
+            factor = np.ones(n)
+            ok = S[key][tj] > 0
+            factor[tj[ok]] = avg[ok] / S[key][tj][ok]
+            sub = W[idx].tocoo()
+            f = factor[sub.col]
+            n_scaled += int((f != 1.0).sum())
+            rows_out.append(idx[sub.row]); cols_out.append(sub.col); data_out.append(sub.data * f)
+            changed[idx] = True
+    if not rows_out:
+        return W, 0
+    keep = sp.diags((~changed).astype(np.float32))
+    new = sp.csr_matrix((np.concatenate(data_out).astype(np.float32),
+                         (np.concatenate(rows_out), np.concatenate(cols_out))), shape=W.shape)
+    return (keep @ W + new).tocsr(), n_scaled
