@@ -334,3 +334,58 @@ hum a subset, a coarser time step, or a GPU.
 cannot be added without the loops igniting, so those stay silent at rest.
 That is a limit of the model (signs from transmitter labels, point neurons,
 no gap junctions, linear synapse sums), the same limit as smell.
+
+## Eyes: can the brain see from photoreceptors?
+
+Goal: render what a body sees into the fly's photoreceptors and let the
+connectome do the rest (no shortcut). Code: `flybrain/eye.py` (retina),
+`experiments/eye_test.py`. **Verdict: not with this model.**
+
+**Retina.** FlyWire gives about 4,000 R1-6 photoreceptors per eye, each with a
+3D position. They form a flat, contiguous sheet (the lamina), so (x, y) is a
+usable map of the visual field. R7/R8 positions are scattered (no lattice), so
+they get each eye's average brightness. The orientation of the map (which axis
+is front-back, which way is up) cannot be checked from the data and is assumed
+(see `flybrain/eye.py`); it would decide turn direction, not whether signals
+arrive. A bright background (60 Hz) with objects as darker patches, since
+photoreceptors release histamine (inhibitory): light suppresses targets,
+darkness releases them.
+
+**Result 1, nothing reaches the object detectors** (`eye_test.py`; 9 scenes:
+lights off, static dark disks ahead / left / right / above, a looming disk,
+disks crossing both ways). LC neurons stay at 0.29 Hz in every scene; MDN and
+DNp09 never move; DNa01/DNa02 stay at their resting 0-5 Hz.
+
+**Where the signal dies** (`bright` / `dark` / `bright` again, whole field):
+- Lamina responds: L1-L3 go from 0.13 to 0.33 Hz in the dark, back to 0.13-0.15.
+- Everything downstream is flat at about 0.35 Hz, which is the hum's own
+  firing: Mi1, Mi4, Tm1-4, T4a-d, T5a-d, LC types, within +-0.05 Hz.
+- Stronger hum (20-100 Hz x 3-5 mV) raises baselines to 3-13 Hz and L1 still
+  doubles in the dark (2.4 to 4.6), but Mi/Tm/T4/LC do not move; it also starts
+  loops igniting at rest (38-220 neurons above 100 Hz).
+
+**Result 2, graded lamina and medulla.** Lamina monopolar cells and most
+medulla cells are non-spiking in flies. The simulator has a graded-neuron
+mode (used for APL); with it:
+- graded lamina only (8,663 neurons, beta 10 Hz/mV): stable, L1 1.9 to 5.3 Hz
+  equivalent in the dark, Tm3 5.7 to 4.3, but T4, T5 and LC stay flat (0.3 Hz);
+- graded lamina plus medulla intrinsic cells (66,641 neurons): **explodes**
+  (Hz-equivalents in the millions, thousands of neurons above 100 Hz, ~100x
+  slower than real time). Excitatory graded loops have no ceiling; an `rmax`
+  cap would only bound the runaway.
+
+**Why.** A spiking point neuron fed by counts of synapses does not turn a ~2 Hz
+change in a lamina cell into a change in the next stage; the real pathway
+relies on graded, calibrated transmission. This matches the published
+connectome-constrained model of the fly optic lobe (Lappalainen et al., Nature
+2024): it fixed the real connectivity but had to *train* the unknown neuron
+and synapse properties on motion tasks before ON/OFF channels and direction
+selectivity appeared (https://github.com/TuragaLab/flyvis). Reproducing that
+here is a separate modelling project (training, PyTorch, probably a GPU), and
+their model covers the motion pathway, not the lobula columnar (LC) neurons
+that feed the walking neurons.
+
+**What to do instead.** Feed the body's vision in at the level of the
+visual projection neurons, as the earlier survey suggested: object-detecting LC
+types, driven directly by the 2D world's own feature detectors (looming,
+object position). The brain behind that is unmodified. See the next section.
