@@ -36,8 +36,8 @@ class Commands:
 
 
 class Creature:
-    def __init__(self, seed=0, central_hum=False, window_ms=100.0):
-        c, lab, kw = build(verbose=False)
+    def __init__(self, seed=0, central_hum=False, window_ms=100.0, built=None):
+        c, lab, kw = built or build(verbose=False)
         self.c, self.lab = c, lab
         self.window_ms = window_ms
         groups, self._slot = [], {}
