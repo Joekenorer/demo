@@ -120,3 +120,21 @@ dopamine neurons. Findings so far:
    Open question: FlyWire's transmitter predictions are wrong for some cells
    (e.g. 33 antennal lobe local neurons known to be cholinergic are predicted
    serotonin or dopamine). Known transmitters should override predictions.
+7. **Known transmitters** (`flybrain/transmitters.py`, `flybrain/setup.py`,
+   `experiments/storm_test.py`). Each neuron gets a role: excitatory
+   (acetylcholine), inhibitory (GABA, glutamate, histamine) or modulatory (no
+   fast effect). FlyWire's known transmitter overrides the prediction
+   (80,785 neurons). `flybrain.setup.build()` is now the standard brain: v783,
+   sensory input-only, transmitter roles, graded APL (beta=10). Result: every
+   test stimulus behaves except vinegar (storm of about 2,500 neurons) and
+   geosmin (small leftover, about 120). Sugar-to-MN9 unchanged (108 Hz).
+   Vinegar vs geosmin correlation about 0.02; vinegar left vs right 0.94.
+8. **The vinegar loop** (`experiments/vinegar_lesion_screen.py`). Silencing
+   the 30 lLN1_bc antennal lobe local neurons ends the storm completely
+   (2,500 to 0). No other cell type matters. They are known excitatory
+   (cholinergic, Shang et al. 2007); FlyWire's prediction for them
+   (dopamine/serotonin, low confidence) was wrong, which is why
+   predicted-only runs looked better. 36% of their synapses go to each
+   other, but removing those connections alone barely helps
+   (`experiments/eln_self_connection_test.py`: 2,500 to 2,129). The loop runs
+   through them and their antennal lobe partners.

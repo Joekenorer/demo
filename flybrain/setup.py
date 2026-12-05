@@ -1,0 +1,32 @@
+"""Build the brain the way we currently think it should be run.
+
+Fixes over the base Shiu et al. model, each motivated in the README's
+"Runaway investigation" section:
+  1. sensory neurons fire only from external stimulation
+  2. synapse signs from transmitters, known transmitter over prediction;
+     modulatory neurons (serotonin, dopamine, octopamine, tyramine) have no
+     fast effect
+  3. APL (mushroom body brake) is graded, non-spiking, beta = 10 Hz/mV
+"""
+from .connectome import Connectome
+from .labels import Labels
+from .transmitters import assign_roles, apply_roles
+
+APL_BETA = 10.0
+
+
+def build(use_known=True, verbose=True):
+    """Returns (connectome, labels, brain_kwargs). Pass brain_kwargs to Brain."""
+    c = Connectome(783)
+    lab = Labels(c)
+    n_s = c.drop_inputs_to(lab.select(super_class=["sensory", "sensory_ascending"]))
+    role, source = assign_roles(lab, use_known=use_known)
+    ch = apply_roles(c, role)
+    if verbose:
+        print(f"[setup] {n_s} connections onto sensory neurons removed; "
+              f"transmitter roles from {'known+predicted' if use_known else 'predicted only'}: "
+              f"{(role == 'exc').sum()} exc, {(role == 'inh').sum()} inh, {(role == 'mod').sum()} mod "
+              f"({(source == 'known').sum()} known); {ch['flipped']} connections changed sign, "
+              f"{ch['dropped']} modulatory connections dropped")
+    kw = dict(graded=lab.select(cell_type="APL"), beta=APL_BETA)
+    return c, lab, kw
