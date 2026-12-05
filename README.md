@@ -465,3 +465,58 @@ a speed problem, but it is also no longer needed, since vision enters at the LC
 neurons. Tried and dropped: a decay lookup table instead of `exp` (no gain,
 within timing noise). Further options if needed: renumber neurons for cache
 locality, float32 state, a coarser time step.
+
+## A creature in a world (closed loop)
+
+`flybrain/creature.py` is the body interface; `experiments/closed_loop.py`
+runs a 2D creature through scenes with the unmodified brain.
+
+**Interface.** The body drives LC (object-detector) neuron groups per side
+(`Creature.sense`), and reads four numbers back (`Creature.tick`): `forward`
+(DNp09), `turn` (right minus left of DNa01+DNa02, positive = right), `back`
+(MDN), `feed` (feeding motor neurons). Everything on the body side is ours.
+In the demo: speed = DNp09, turning = the DNa01/DNa02 difference; objects in
+view drive the LC types of the side they are on in proportion to angular
+size; sugar within reach drives the sugar taste neurons. The brain does not
+know what a threat or food is: which neurons an object drives is our choice
+(threat: LC6/17/18 steering away plus LC9/31a forward; food: LC10a, whose
+driven side turns toward it, plus LC31a forward).
+
+**First run exposed an asymmetry the symmetry repair had missed.** Food on
+the left was reached and eaten (feeding neuron 23 Hz); food on the right was
+not (0.2 Hz). Cause: types with more than 10 cells per side (LC types, 60-200
+cells) were never paired or averaged. LC9 to DNp09 was 385 synapses on the
+left and 866 on the right; LC10a drove its left steering neuron at 78 Hz and
+its right at 10.
+
+**Fix: population averaging** (`flybrain/symmetry.py`, part of
+`average_sides`). For each such type and each paired neuron, the total input
+from the left cells onto it is averaged with the right cells' total onto its
+mirror twin (ipsilateral and contralateral separately), by scaling the
+individual synapse counts; the same for inputs onto the type. LC9 to DNp09 is
+now 625 on both sides. Build time rose from ~30 s to ~75 s.
+
+**Result** (4 seeds each, 15 s, mirrored world = left and right swapped):
+
+| scene | normal | mirrored |
+|---|---|---|
+| threat: final y (+ = left; threat starts on the left) | -22.8 -25.7 -23.4 -25.9 | +23.0 +23.2 +24.5 +23.4 |
+| threat: mean turn (+ = right) | +5.7 +4.0 +5.4 +4.2 | -4.9 -5.2 -3.8 -4.6 |
+| food: closest approach | 1.1 0.3 0.6 0.1 | 0.1 1.1 0.3 0.3 |
+| food: feeding neuron (Hz) | 47.6 | 47.4 |
+
+- It turns away from a threat, in both worlds, in every seed; the threat
+  (speed 3) still catches it every time (mean forward speed 1.7-1.8): the
+  creature is slow, not lost.
+- It approaches food and eats it, in both worlds, in every seed.
+- In an empty world it does nothing at all: the walking neurons have no
+  resting drive, and the hum is not in them (it ignites loops outside the
+  optic lobes and central complex). Anything that makes it move on its own
+  (exploring, hunger) has to come from the body or the central complex.
+
+Updated LC steering table after population averaging (`lc_steering.py`;
+left / right driven; turn = right minus left): LC6 DNa01 +42 / -42, LC17
++22 / -28, LC18 +34 / -38, LC9 forward 44 / 32 Hz, LC31a forward 72 / 72,
+LC10a DNa02 -48 / +30 (turns toward the driven side), LPLC2 +14 / -14.
+The earlier table (before averaging) had LC10a at -78 / +10 and LC9 forward
+at 10 / 62.
