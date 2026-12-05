@@ -44,5 +44,24 @@ class Connectome:
             shape=(self.n, self.n))
         self.W.sum_duplicates()
 
+    def drop_inputs_to(self, idx):
+        """Remove every connection onto the neurons in `idx` (in place).
+
+        Used for sensory neurons: in the fly, synapses onto sensory axon
+        terminals inside the brain modulate how much they release; they do not
+        make the sensory neuron fire. Spikes start at the sense organ. A
+        point-neuron model can't express that, and lets the brain drive its
+        own sensory neurons into self-sustaining loops, so here sensory
+        neurons fire only from external stimulation.
+        Returns the number of connections removed."""
+        mask = np.zeros(self.n, bool)
+        mask[np.asarray(idx, np.int64)] = True
+        coo = self.W.tocoo()
+        keep = ~mask[coo.col]
+        removed = int((~keep).sum())
+        self.W = sp.csr_matrix((coo.data[keep], (coo.row[keep], coo.col[keep])),
+                               shape=self.W.shape)
+        return removed
+
     def indices(self, flyids):
         return np.array([self.index_of[int(f)] for f in flyids], dtype=np.int64)

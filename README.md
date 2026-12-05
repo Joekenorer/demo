@@ -82,3 +82,23 @@ dopamine neurons. Findings so far:
   Kenyon cells. In a real fly it works as a graded, non-spiking signal. Here
   it is a spiking neuron with a ~450 Hz ceiling, so it probably saturates.
   This is the leading suspect, not yet tested.
+
+### Runaway investigation, continued
+
+1. **APL saturates.** During the storm both APL neurons fire at about 420 Hz,
+   against a ceiling of about 455 Hz, while 75% of Kenyon cells fire.
+2. **Graded APL** (`Brain(..., graded=apl, beta=...)`, see `flybrain/fast.py`)
+   models APL as non-spiking, releasing in proportion to depolarisation.
+   `python -m experiments.apl_calibration` sweeps its gain. beta=10 Hz/mV
+   gives about 14% Kenyon cells per odor and beta=30 about 2% (real flies:
+   about 5-10%). Sugar-to-MN9 is unchanged. **The storm still continues** after
+   the stimulus stops, now without Kenyon cells.
+3. **Sensory neurons input-only** (`Connectome.drop_inputs_to`): brain input
+   onto sensory terminals was driving 581 smell receptor neurons with no
+   stimulus. Removing those 157,242 connections shrinks the storm but does
+   not end it.
+4. **Lesion screen** (`experiments/storm_lesion_screen.py`): silencing
+   antennal lobe projection neurons (ALPN) cuts the leftover storm from 3,484
+   to 823 neurons, and silencing antennal lobe local neurons (ALLN) cuts it
+   to 617. No other group matters much. The self-sustaining loop sits in the
+   antennal lobe.
