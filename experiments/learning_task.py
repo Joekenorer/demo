@@ -15,7 +15,7 @@ Phases (episodes of 60 s, hunger kept as it is):
   test B    gains frozen
 Reported per phase: contacts with X and Y, and the preference X / (X + Y).
 
-    python -m experiments.learning_task [--seeds 4]
+    python -m experiments.learning_task [--seeds 4] [--eta 0.015] [--tau-e 2] [--train 8] [--test 4]
 """
 import argparse
 import math
@@ -36,6 +36,8 @@ VMAX, WMAX = 10.0, 90.0
 FOV = 135.0
 SEE = {"X": "LC11", "Y": "LC12"}
 BUILT = None
+EPS_TEST, EPS_TRAIN = 4, 8
+LEARN = dict(eta=0.015, tau_e=2.0)
 
 
 def place(rng, avoid, min_d=15.0):
@@ -65,11 +67,11 @@ def eyes(pos, heading, objs):
 def run(seed):
     rng = np.random.default_rng(seed)
     cr = Creature(seed=seed, built=BUILT, learn=True)
-    learner = RewardLearner(len(cr.pre_keys))
+    learner = RewardLearner(len(cr.pre_keys), **LEARN)
     pos, heading, h, z = np.array([ARENA / 2, ARENA / 2]), 0.0, 0.5, 0.0
     objs = [(k, place(rng, pos)) for k in "XY" for _ in range(N_EACH)]
-    phases = [("before", 2, None), ("train A (X good)", 8, "A"), ("test A", 2, "frozen"),
-              ("train B (Y good)", 8, "B"), ("test B", 2, "frozen")]
+    phases = [("before", EPS_TEST, None), ("train A (X good)", EPS_TRAIN, "A"), ("test A", EPS_TEST, "frozen"),
+              ("train B (Y good)", EPS_TRAIN, "B"), ("test B", EPS_TEST, "frozen")]
     rows = []
     for name, n_ep, mode in phases:
         cX = cY = 0
@@ -94,7 +96,6 @@ def run(seed):
                         heading = (180 - heading) if ax == 0 else -heading
                 for i, (kind, p) in enumerate(objs):
                     if np.linalg.norm(p - pos) < TOUCH:
-                        good = kind == ("X" if mode in ("A", None, "frozen") and name != "test B" and not name.startswith("train B") else "Y")
                         if kind == "X":
                             cX += 1
                         else:
@@ -120,7 +121,13 @@ def main():
     global BUILT
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=4)
+    ap.add_argument("--eta", type=float, default=0.015)
+    ap.add_argument("--tau-e", type=float, default=2.0)
+    ap.add_argument("--train", type=int, default=8)
+    ap.add_argument("--test", type=int, default=4)
     a = ap.parse_args()
+    global EPS_TEST, EPS_TRAIN, LEARN
+    EPS_TEST, EPS_TRAIN, LEARN = a.test, a.train, dict(eta=a.eta, tau_e=a.tau_e)
     BUILT = build(verbose=False)
     with mp.get_context("fork").Pool(min(4, a.seeds)) as pool:
         res = pool.map(run, range(1, a.seeds + 1))

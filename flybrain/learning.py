@@ -9,10 +9,11 @@ where a_x = pre rate / 50 Hz and y_c = (post rate - baseline_c) / scale_c
 (baseline 10 Hz for the steering neuron, whose explore drive is centred there,
 so that y is signed: positive when it fires above its resting level).
 When a reward r (+ or -) arrives:
-    g[x, c]  <- clip(g[x, c] + eta * r * e[x, c], 0, 1)
+    g[x, c]  <- clip(g[x, c] + eta * r * e[x, c], -1, 1)
 and all gains forget slowly toward 0 (tau_f), so a training can be reversed.
 So a connection that was active together with a command just before a reward
-is strengthened, and just before a punishment weakened.
+is strengthened, and just before a punishment weakened. A negative gain is an
+inhibitory connection onto the command neuron.
 """
 import numpy as np
 
@@ -22,8 +23,8 @@ SCALE = np.array([30.0, 30.0, 10.0, 10.0])
 
 
 class RewardLearner:
-    def __init__(self, n_pre, eta=0.08, tau_e=3.0, tau_f=900.0):
-        self.eta, self.tau_e, self.tau_f = eta, tau_e, tau_f
+    def __init__(self, n_pre, eta=0.015, tau_e=2.0, tau_f=900.0, gmin=-1.0):
+        self.eta, self.tau_e, self.tau_f, self.gmin = eta, tau_e, tau_f, gmin
         self.e = np.zeros((n_pre, len(BASE)))
         self.g = np.zeros((n_pre, len(BASE)))
 
@@ -34,5 +35,5 @@ class RewardLearner:
         self.g *= np.exp(-dt / self.tau_f)
 
     def reward(self, r):
-        self.g = np.clip(self.g + self.eta * r * self.e, 0.0, 1.0)
+        self.g = np.clip(self.g + self.eta * r * self.e, self.gmin, 1.0)
         return self.g
