@@ -520,3 +520,11 @@ left / right driven; turn = right minus left): LC6 DNa01 +42 / -42, LC17
 LC10a DNa02 -48 / +30 (turns toward the driven side), LPLC2 +14 / -14.
 The earlier table (before averaging) had LC10a at -78 / +10 and LC9 forward
 at 10 / 62.
+
+## Teaching it, and where the project stopped
+
+Added a switchable learning layer (plastic LC -> command-neuron connections, reward-gated with an eligibility trace and forgetting) and a hunger-driven explore drive (`experiments/learning_task.py`, `flybrain/learning.py`).
+
+Result: no clear, specific acquisition. Early runs saturated every gain near 1.0 (the creature approached everything). After retuning, saturation was gone, but the preference for the rewarded object kind stayed within noise (for example 0.49 before vs 0.58 after training on X, with only 1-76 contacts per seed). A fourth run with a direct probe was stopped before finishing, so there is no result from it. The explore/hunger behaviour was not verified separately.
+
+Decision: the experiment was ended here. What worked: symmetry repair, resting activity in the optic lobes and central complex, a fast lazy-update simulator, and a mirror-symmetric closed loop (threat avoidance, food approach). What did not: vision from photoreceptors, smell, and learning. The fly connectome is an interesting research object but not an efficient base for a desktop pet, and the return beyond the experiment itself is small.
