@@ -1,6 +1,6 @@
 """Can the creature learn what to approach? (README, "Teaching it")
 
-Arena 70 x 70 with 5 objects of kind X and 5 of kind Y. X is seen by the
+Arena 50 x 50 with 6 objects of kind X and 6 of kind Y. X is seen by the
 object-detector group LC11, Y by LC12; both have almost no innate effect on
 walking, so at first it wanders past both. A hunger level rises over time and
 drives exploration (flybrain.creature explore drive); eating X lowers it.
@@ -28,15 +28,15 @@ from flybrain.learning import RewardLearner
 from flybrain.setup import build
 
 DT = 50
-ARENA = 70.0
-N_EACH = 5
+ARENA = 50.0
+N_EACH = 6
 RADIUS = 3.0
 TOUCH = 3.5
 VMAX, WMAX = 10.0, 90.0
 FOV = 135.0
 SEES = [{"X": "LC11", "Y": "LC12"}, {"X": "LC12", "Y": "LC11"}]   # alternate by seed
 BUILT = None
-EPS_TEST, EPS_TRAIN = 4, 8
+EPS_TEST, EPS_TRAIN = 2, 8
 LEARN = dict(eta=0.04, tau_e=2.0)
 
 
@@ -64,6 +64,31 @@ def eyes(pos, heading, objs, see):
     return drive
 
 
+def probe(cr, see, dist=12.0, bearing=40.0, ticks=10):
+    """Hold one object at a fixed bearing and distance (no movement, no learning)
+    and read the walking commands while the usual explore drive runs. Returns,
+    per kind, (forward Hz, turn toward the object in Hz): averaged over the
+    object on the left and on the right."""
+    out = {}
+    fwd0 = 40.0
+    for kind in "XY":
+        f, t = [], []
+        for sgn in (-1, 1):                      # bearing right-positive
+            th = math.radians(-sgn * bearing)
+            p = np.array([dist * math.cos(th), dist * math.sin(th)])
+            for k in range(ticks):
+                cr.sense(eyes(np.zeros(2), 0.0, [(kind, p)], see),
+                         explore={"DNp09_L": fwd0, "DNp09_R": fwd0, "DNa02_L": 10.0, "DNa02_R": 10.0})
+                cmd = cr.tick(DT)
+                if k >= ticks // 2:
+                    f.append(cmd.forward); t.append(sgn * cmd.turn)
+        out[kind] = (float(np.mean(f)), float(np.mean(t)))
+    cr.sense({}, explore={"DNp09_L": fwd0, "DNp09_R": fwd0, "DNa02_L": 10.0, "DNa02_R": 10.0})
+    cr.tick(500)                                  # let it settle; discard
+    cr.group_rates(500)
+    return out
+
+
 def run(seed):
     rng = np.random.default_rng(seed)
     see = SEES[seed % 2]
@@ -73,7 +98,7 @@ def run(seed):
     objs = [(k, place(rng, pos)) for k in "XY" for _ in range(N_EACH)]
     phases = [("before", EPS_TEST, None), ("train A (X good)", EPS_TRAIN, "A"), ("test A", EPS_TEST, "frozen"),
               ("train B (Y good)", EPS_TRAIN, "B"), ("test B", EPS_TEST, "frozen")]
-    rows = []
+    rows, probes = [], [("start", probe(cr, see))]
     for name, n_ep, mode in phases:
         cX = cY = 0
         for ep in range(n_ep):
@@ -113,9 +138,11 @@ def run(seed):
                         objs[i] = (kind, place(rng, pos))
                 if k % 20 == 0 and mode in ("A", "B"):
                     cr.set_gain(learner.g)          # forgetting
+            if mode in ("A", "B"):
+                probes.append((f"{name[:7]} ep{ep + 1}", probe(cr, see)))
         pref = cX / max(cX + cY, 1)
         rows.append((name, cX, cY, pref, learner.g.copy()))
-    return seed, rows, cr.pre_keys
+    return seed, rows, cr.pre_keys, probes
 
 
 def main():
@@ -125,18 +152,24 @@ def main():
     ap.add_argument("--eta", type=float, default=0.04)
     ap.add_argument("--tau-e", type=float, default=2.0)
     ap.add_argument("--train", type=int, default=8)
-    ap.add_argument("--test", type=int, default=4)
+    ap.add_argument("--test", type=int, default=2)
     a = ap.parse_args()
     global EPS_TEST, EPS_TRAIN, LEARN
     EPS_TEST, EPS_TRAIN, LEARN = a.test, a.train, dict(eta=a.eta, tau_e=a.tau_e)
     BUILT = build(verbose=False)
     with mp.get_context("fork").Pool(min(4, a.seeds)) as pool:
         res = pool.map(run, range(1, a.seeds + 1))
-    print(f"{'phase':20s} " + " ".join(f"seed{s}: X/Y (pref)" .rjust(18) for s, _, _ in res) + "     mean pref")
+    print(f"{'phase':20s} " + " ".join(f"seed{r[0]}: X/Y (pref)" .rjust(18) for r in res) + "     mean pref")
     for i in range(len(res[0][1])):
         name = res[0][1][i][0]
         cells = " ".join(f"{r[1][i][1]:3d}/{r[1][i][2]:<3d} ({r[1][i][3]:.2f})".rjust(18) for r in res)
         print(f"{name:20s} {cells}     {np.mean([r[1][i][3] for r in res]):.2f}")
+    print("\nprobe (object held 12 units away at 40 degrees, explore drive on), mean over seeds:")
+    print(f"{'after':14s} {'X forward':>9s} {'X toward':>9s} {'Y forward':>9s} {'Y toward':>9s}   (Hz; toward = turn signal toward the object)")
+    for i in range(len(res[0][3])):
+        pr = [r[3][i][1] for r in res]
+        m = lambda kind, j: np.mean([p[kind][j] for p in pr])
+        print(f"{res[0][3][i][0]:14s} {m('X',0):9.1f} {m('X',1):9.1f} {m('Y',0):9.1f} {m('Y',1):9.1f}")
     keys = res[0][2]
     print("\nlearned gains after the last phase (seed 1), pre group -> [DNp09_L, DNp09_R, DNa02_L, DNa02_R]:")
     g = res[0][1][-1][4]
