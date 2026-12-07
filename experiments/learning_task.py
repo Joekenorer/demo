@@ -15,7 +15,7 @@ Phases (episodes of 60 s, hunger kept as it is):
   test B    gains frozen
 Reported per phase: contacts with X and Y, and the preference X / (X + Y).
 
-    python -m experiments.learning_task [--seeds 4] [--eta 0.015] [--tau-e 2] [--train 8] [--test 4]
+    python -m experiments.learning_task [--seeds 4] [--eta 0.04] [--tau-e 2] [--train 8] [--test 4]
 """
 import argparse
 import math
@@ -34,10 +34,10 @@ RADIUS = 3.0
 TOUCH = 3.5
 VMAX, WMAX = 10.0, 90.0
 FOV = 135.0
-SEE = {"X": "LC11", "Y": "LC12"}
+SEES = [{"X": "LC11", "Y": "LC12"}, {"X": "LC12", "Y": "LC11"}]   # alternate by seed
 BUILT = None
 EPS_TEST, EPS_TRAIN = 4, 8
-LEARN = dict(eta=0.015, tau_e=2.0)
+LEARN = dict(eta=0.04, tau_e=2.0)
 
 
 def place(rng, avoid, min_d=15.0):
@@ -48,7 +48,7 @@ def place(rng, avoid, min_d=15.0):
     return p
 
 
-def eyes(pos, heading, objs):
+def eyes(pos, heading, objs, see):
     drive = {}
     for kind, p in objs:
         dx, dy = p[0] - pos[0], p[1] - pos[1]
@@ -59,13 +59,14 @@ def eyes(pos, heading, objs):
             continue
         hz = min(120.0, 4.0 * math.degrees(2 * math.atan(RADIUS / d)))
         for s in (["left", "right"] if abs(bearing) < 10 else ["right"] if bearing > 0 else ["left"]):
-            key = (SEE[kind], s)
+            key = (see[kind], s)
             drive[key] = max(drive.get(key, 0.0), hz)
     return drive
 
 
 def run(seed):
     rng = np.random.default_rng(seed)
+    see = SEES[seed % 2]
     cr = Creature(seed=seed, built=BUILT, learn=True)
     learner = RewardLearner(len(cr.pre_keys), **LEARN)
     pos, heading, h, z = np.array([ARENA / 2, ARENA / 2]), 0.0, 0.5, 0.0
@@ -81,7 +82,7 @@ def run(seed):
                 z += (-z * DT / 1000.0 / 1.5) + 0.7 * math.sqrt(DT / 1000.0 / 1.5) * rng.standard_normal()
                 bias = 10.0 * math.tanh(z)
                 fwd = 15.0 + 25.0 * h
-                cr.sense(eyes(pos, heading, objs),
+                cr.sense(eyes(pos, heading, objs, see),
                          explore={"DNp09_L": fwd, "DNp09_R": fwd, "DNa02_L": 10.0 - bias, "DNa02_R": 10.0 + bias})
                 cmd = cr.tick(DT)
                 pre, post = cr.group_rates(DT)
@@ -121,7 +122,7 @@ def main():
     global BUILT
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=4)
-    ap.add_argument("--eta", type=float, default=0.015)
+    ap.add_argument("--eta", type=float, default=0.04)
     ap.add_argument("--tau-e", type=float, default=2.0)
     ap.add_argument("--train", type=int, default=8)
     ap.add_argument("--test", type=int, default=4)
@@ -139,14 +140,15 @@ def main():
     keys = res[0][2]
     print("\nlearned gains after the last phase (seed 1), pre group -> [DNp09_L, DNp09_R, DNa02_L, DNa02_R]:")
     g = res[0][1][-1][4]
-    for t in ("LC11", "LC12"):
+    sx = SEES[res[0][0] % 2]
+    for kind in "XY":
         for s in ("left", "right"):
-            print(f"  {t} {s:5s}", np.round(g[keys.index((t, s))], 2))
+            print(f"  {kind} ({sx[kind]}) {s:5s}", np.round(g[keys.index((sx[kind], s))], 2))
     print("\ngains at end of train A (seed 1):")
     g = res[0][1][1][4]
-    for t in ("LC11", "LC12"):
+    for kind in "XY":
         for s in ("left", "right"):
-            print(f"  {t} {s:5s}", np.round(g[keys.index((t, s))], 2))
+            print(f"  {kind} ({sx[kind]}) {s:5s}", np.round(g[keys.index((sx[kind], s))], 2))
 
 
 if __name__ == "__main__":
